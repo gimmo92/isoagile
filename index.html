@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IsoAgile — Compliance ISO, ritmo agile</title>
+    <meta
+      name="description"
+      content="IsoAgile porta gli standard ISO dentro i flussi agile. Meno audit panic, più delivery."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Syne:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #07090d;
+        --bg-2: #0e1218;
+        --line: rgba(232, 236, 232, 0.1);
+        --text: #e7ece7;
+        --muted: #8b948c;
+        --mint: #3dffb0;
+        --mint-dim: rgba(61, 255, 176, 0.14);
+        --blue: #7c8cff;
+        --danger: #ff6b6b;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "IBM Plex Sans", system-ui, sans-serif;
+        min-height: 100%;
+      }
+
+      body {
+        overflow-x: hidden;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .noise {
+        pointer-events: none;
+        position: fixed;
+        inset: 0;
+        opacity: 0.035;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        z-index: 0;
+      }
+
+      .grid {
+        pointer-events: none;
+        position: fixed;
+        inset: 0;
+        background-image:
+          linear-gradient(var(--line) 1px, transparent 1px),
+          linear-gradient(90deg, var(--line) 1px, transparent 1px);
+        background-size: 72px 72px;
+        mask-image: radial-gradient(ellipse at 50% 0%, black 20%, transparent 70%);
+        z-index: 0;
+      }
+
+      header,
+      main,
+      footer {
+        position: relative;
+        z-index: 1;
+      }
+
+      .wrap {
+        width: min(1120px, calc(100% - 40px));
+        margin: 0 auto;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 22px 0 8px;
+      }
+
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: Syne, sans-serif;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        font-size: 1.15rem;
+      }
+
+      .mark {
+        width: 28px;
+        height: 28px;
+        border: 1.5px solid var(--mint);
+        position: relative;
+      }
+
+      .mark::before,
+      .mark::after {
+        content: "";
+        position: absolute;
+        background: var(--mint);
+      }
+
+      .mark::before {
+        inset: 6px 6px auto auto;
+        width: 10px;
+        height: 10px;
+      }
+
+      .mark::after {
+        left: 5px;
+        bottom: 5px;
+        width: 11px;
+        height: 1.5px;
+      }
+
+      nav {
+        display: flex;
+        gap: 28px;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      nav a:hover {
+        color: var(--text);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 0;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 11px 18px;
+        background: var(--mint);
+        color: #04140d;
+      }
+
+      .btn.ghost {
+        background: transparent;
+        color: var(--text);
+        border: 1px solid var(--line);
+      }
+
+      .hero {
+        padding: 88px 0 72px;
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 48px;
+        align-items: center;
+      }
+
+      .kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--mint);
+        font-size: 0.78rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        margin-bottom: 18px;
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--mint);
+        box-shadow: 0 0 12px var(--mint);
+      }
+
+      h1 {
+        font-family: Syne, sans-serif;
+        font-size: clamp(2.6rem, 6vw, 5rem);
+        line-height: 0.95;
+        letter-spacing: -0.055em;
+        font-weight: 800;
+        max-width: 12ch;
+      }
+
+      h1 span {
+        color: transparent;
+        -webkit-text-stroke: 1.2px var(--text);
+      }
+
+      .lead {
+        margin-top: 22px;
+        max-width: 46ch;
+        color: var(--muted);
+        font-size: 1.08rem;
+        line-height: 1.55;
+      }
+
+      .cta-row {
+        display: flex;
+        gap: 12px;
+        margin-top: 32px;
+        flex-wrap: wrap;
+      }
+
+      .panel {
+        background: linear-gradient(180deg, #12171f, #0c1016);
+        border: 1px solid var(--line);
+        padding: 22px;
+        min-height: 340px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .panel::after {
+        content: "";
+        position: absolute;
+        width: 220px;
+        height: 220px;
+        right: -40px;
+        bottom: -50px;
+        background: radial-gradient(circle, var(--mint-dim), transparent 70%);
+      }
+
+      .panel-top {
+        display: flex;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .bars {
+        margin-top: 28px;
+        display: grid;
+        gap: 14px;
+      }
+
+      .bar {
+        display: grid;
+        grid-template-columns: 90px 1fr 42px;
+        gap: 12px;
+        align-items: center;
+        font-size: 0.86rem;
+      }
+
+      .track {
+        height: 7px;
+        background: #1a212c;
+        overflow: hidden;
+      }
+
+      .fill {
+        height: 100%;
+        background: var(--mint);
+      }
+
+      .fill.b {
+        background: var(--blue);
+        width: 72%;
+      }
+
+      .fill.c {
+        background: #f3d36b;
+        width: 54%;
+      }
+
+      .fill.a {
+        width: 91%;
+      }
+
+      .chips {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 28px;
+      }
+
+      .chip {
+        border: 1px solid var(--line);
+        padding: 6px 10px;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      section {
+        padding: 28px 0 64px;
+      }
+
+      .section-title {
+        font-family: Syne, sans-serif;
+        font-size: 1.7rem;
+        letter-spacing: -0.04em;
+        margin-bottom: 22px;
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+
+      .card {
+        border: 1px solid var(--line);
+        background: var(--bg-2);
+        padding: 22px;
+        min-height: 180px;
+      }
+
+      .card h3 {
+        font-family: Syne, sans-serif;
+        font-size: 1.15rem;
+        letter-spacing: -0.03em;
+        margin: 10px 0 8px;
+      }
+
+      .card p {
+        color: var(--muted);
+        line-height: 1.5;
+        font-size: 0.95rem;
+      }
+
+      .idx {
+        color: var(--mint);
+        font-size: 0.78rem;
+        letter-spacing: 0.12em;
+      }
+
+      .waitlist {
+        border: 1px solid var(--line);
+        background: linear-gradient(120deg, #10161e, #0b0f14 55%, #101820);
+        padding: 36px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 24px;
+        align-items: center;
+      }
+
+      form {
+        display: flex;
+        gap: 8px;
+      }
+
+      input[type="email"] {
+        background: #07090d;
+        border: 1px solid var(--line);
+        color: var(--text);
+        padding: 12px 14px;
+        min-width: 260px;
+        font: inherit;
+      }
+
+      input[type="email"]:focus {
+        outline: 1px solid var(--mint);
+      }
+
+      .note {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 22px 0 36px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.86rem;
+      }
+
+      @media (max-width: 860px) {
+        nav {
+          display: none;
+        }
+
+        .hero,
+        .cards,
+        .waitlist {
+          grid-template-columns: 1fr;
+        }
+
+        form {
+          flex-direction: column;
+        }
+
+        .cta-row .btn,
+        form,
+        form .btn,
+        input[type="email"] {
+          width: 100%;
+        }
+
+        h1 {
+          max-width: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="noise"></div>
+    <div class="grid"></div>
+    <div class="wrap">
+      <header>
+        <a class="logo" href="#">
+          <span class="mark" aria-hidden="true"></span>
+          IsoAgile
+        </a>
+        <nav>
+          <a href="#prodotto">Prodotto</a>
+          <a href="#metodo">Metodo</a>
+          <a href="#waitlist">Waitlist</a>
+        </nav>
+        <a class="btn" href="#waitlist">Entra in lista</a>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div>
+            <p class="kicker"><span class="dot"></span> Placeholder · Early access</p>
+            <h1>ISO senza <span>frenare</span> l’agile.</h1>
+            <p class="lead">
+              IsoAgile collega policy, evidenze e sprint in un unico flusso.
+              Meno fogli Excel, meno audit panic, più delivery.
+            </p>
+            <div class="cta-row">
+              <a class="btn" href="#waitlist">Richiedi accesso</a>
+              <a class="btn ghost" href="#prodotto">Vedi il metodo</a>
+            </div>
+          </div>
+          <aside class="panel" aria-label="Anteprima dashboard">
+            <div class="panel-top">
+              <span>Control plane</span>
+              <span>ISO 27001 · Sprint 14</span>
+            </div>
+            <div class="bars">
+              <div class="bar">
+                <span>Evidence</span>
+                <div class="track"><div class="fill a"></div></div>
+                <span>91%</span>
+              </div>
+              <div class="bar">
+                <span>Controls</span>
+                <div class="track"><div class="fill b"></div></div>
+                <span>72%</span>
+              </div>
+              <div class="bar">
+                <span>Risks</span>
+                <div class="track"><div class="fill c"></div></div>
+                <span>54%</span>
+              </div>
+            </div>
+            <div class="chips">
+              <span class="chip">Backlog → Annex A</span>
+              <span class="chip">Audit-ready in sprint</span>
+              <span class="chip">Owners automatici</span>
+            </div>
+          </aside>
+        </section>
+
+        <section id="prodotto">
+          <h2 class="section-title">Cosa fa, in tre mosse</h2>
+          <div class="cards">
+            <article class="card">
+              <span class="idx">01</span>
+              <h3>Mappa i controlli</h3>
+              <p>Traduce ISO 9001 / 27001 / 13485 in item concreti nel backlog del team.</p>
+            </article>
+            <article class="card">
+              <span class="idx">02</span>
+              <h3>Raccoglie evidenze</h3>
+              <p>Collega commit, ticket e procedure alle prove richieste in audit.</p>
+            </article>
+            <article class="card">
+              <span class="idx">03</span>
+              <h3>Chiude il gap</h3>
+              <p>Mostra cosa manca prima della review, non la settimana dell’ispezione.</p>
+            </article>
+          </div>
+        </section>
+
+        <section id="metodo">
+          <div class="waitlist" id="waitlist">
+            <div>
+              <h2 class="section-title">Siamo in costruzione.</h2>
+              <p class="lead" style="margin-top: 0">
+                Lascia la mail: ti avvisiamo quando apre l’early access.
+              </p>
+              <p class="note" id="form-note">Niente spam. Solo il lancio.</p>
+            </div>
+            <form id="waitlist-form">
+              <input type="email" name="email" placeholder="tu@azienda.com" required />
+              <button class="btn" type="submit">Iscriviti</button>
+            </form>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>© 2026 IsoAgile</span>
+        <span>Landing placeholder</span>
+      </footer>
+    </div>
+    <script>
+      document.getElementById("waitlist-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const note = document.getElementById("form-note");
+        note.textContent = "Sei in lista. Ti scriviamo al lancio.";
+        note.style.color = "#3dffb0";
+        e.target.reset();
+      });
+    </script>
+  </body>
+</html>
