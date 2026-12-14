@@ -9,22 +9,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "isoagile.html"
 OUT = ROOT / "webapp"
-VERSION = "1"
+VERSION = "2"
 
 html = SRC.read_text(encoding="utf-8")
 
 # ---------- CSS ----------
 styles = re.findall(r"<style>(.*?)</style>", html, flags=re.S)
 assert len(styles) == 2, len(styles)
-css = "\n".join(s.strip("\n") for s in styles)
-css += """
+# Lo stile originale è sostituito dal design "La linea" (tools/assets/app.css).
+ASSETS = ROOT / "tools" / "assets"
+css = (ASSETS / "app.css").read_text(encoding="utf-8")
+shell_js = (ASSETS / "shell.js").read_text(encoding="utf-8")
+FONTS = sorted(p.name for p in (ASSETS / "fonts").glob("*.woff2"))
 
-/* ---- webapp ---- */
-.toolbar .save-st{font-size:11.5px;color:#cfcdc6;white-space:nowrap;}
-.toolbar .save-st.err{color:#fca5a5;font-weight:700;}
-.toolbar #installBtn{display:none;background:#1f7a4d;border-color:#1f7a4d;}
-@media print{.toolbar .save-st,.toolbar #installBtn{display:none !important;}}
-"""
+# Le emoji usate come icone vengono tolte: le icone sono SVG.
+EMOJI = re.compile(r"[\U0001F000-\U0001FAFF☀-➿⬀-⯿⌀-⏿][️‍]?\s?|️|‍")
+
+
+def strip_emoji(text):
+    return EMOJI.sub("", text)
 
 # ---------- Scripts ----------
 scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
@@ -100,6 +103,48 @@ function importData(input){
     app_js,
 )
 
+app_js_base = app_js
+
+# Variante Next.js: lo stato si salva sul server tramite window.SGQ_HOST
+app_js_next = sub_once(
+    r"let dirty=false;.*$",
+    """/* ---- Salvataggio sul server (host Next.js) ---- */
+const HOST=window.SGQ_HOST||{};
+let saveTimer=null;
+function setSaveState(txt,err){const el=document.getElementById("saveState");if(!el)return;el.textContent=txt;el.classList.toggle("err",!!err);}
+window.SGQ_setSaveState=setSaveState;
+function saveNow(){clearTimeout(saveTimer);saveTimer=null;if(HOST.save)HOST.save(serialize());}
+function scheduleSave(){if(window.__sgqApplying||HOST.readOnly)return;setSaveState("Modifiche da salvare…");clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,800);}
+window.SGQ_isDirty=function(){return !!saveTimer;};
+window.SGQ_flush=function(){if(saveTimer)saveNow();};
+window.SGQ_serialize=function(){return serialize();};
+window.SGQ_apply=function(d){window.__sgqApplying=true;try{if(d){window.__logo=(d.ana&&d.ana.logo)||null;applyData(d);}}finally{window.__sgqApplying=false;}};
+function resetAll(){
+  if(HOST.role!=="consulente"){alert("Solo il consulente può azzerare la compilazione del percorso.");return;}
+  if(!confirm("Azzerare tutta la compilazione di questo percorso, per tutte le persone che ci lavorano? Esporta prima i dati se ti servono."))return;
+  clearTimeout(saveTimer);saveTimer=null;window.__resetting=true;
+  if(HOST.reset)HOST.reset();
+}
+document.addEventListener("input",scheduleSave);
+document.addEventListener("change",scheduleSave);
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest(".addrow"))scheduleSave();});
+const _applyLogo=applyLogo; applyLogo=function(){_applyLogo();scheduleSave();};
+const _loadLogo=loadLogo; loadLogo=function(input){_loadLogo(input);setTimeout(scheduleSave,300);};
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&saveTimer&&!window.__resetting)saveNow();});
+window.addEventListener("beforeunload",e=>{if(!window.__resetting&&(saveTimer||(HOST.isPending&&HOST.isPending()))){e.preventDefault();e.returnValue="";}});
+$$(".dclc").forEach(c=>c.addEventListener("change",dclCheck));
+$$(".dclf").forEach(f=>f.addEventListener("input",dclCheck));
+
+enhanceTasks(); enhanceTables(); dclCheck(); updateProgress();
+document.body.dataset.role=HOST.role||"";
+if(HOST.role==="cliente"){$$(".gv select,.gv input,.gv textarea").forEach(el=>{el.disabled=true;el.title="Lo compila il consulente";});}
+if(HOST.initial){window.SGQ_apply(HOST.initial);}
+else if(HOST.azienda){document.getElementById("companyName").value=HOST.azienda;}
+""",
+    app_js,
+).replace('fetch("files/"+encodeURIComponent(f.n))', 'fetch("/kit/files/"+encodeURIComponent(f.n))')
+assert "/kit/files/" in app_js_next
+
 # Avvio: dirty/beforeunload -> salvataggio automatico locale
 app_js = sub_once(
     r"let dirty=false;.*$",
@@ -149,30 +194,15 @@ restoreSaved();
     app_js,
 )
 
-pwa_js = """/* ---- PWA: service worker + installazione ---- */
-if("serviceWorker" in navigator && location.protocol.startsWith("http")){
-  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(e=>console.warn("SW non registrato:",e)));
-}
-let __installEvt=null;
-window.addEventListener("beforeinstallprompt",e=>{
-  e.preventDefault(); __installEvt=e;
-  const b=document.getElementById("installBtn"); if(b) b.style.display="inline-block";
-});
-function installApp(){
-  if(!__installEvt) return;
-  __installEvt.prompt();
-  __installEvt.userChoice.finally(()=>{__installEvt=null;document.getElementById("installBtn").style.display="none";});
-}
-window.addEventListener("appinstalled",()=>{const b=document.getElementById("installBtn"); if(b) b.style.display="none";});
-"""
-
 # ---------- HTML ----------
 page = html
 head_extra = """<script>
 /* Se aperta come /webapp (senza slash) i percorsi relativi si rompono: aggiunge lo slash. */
 (function(p){if(location.protocol.indexOf("http")===0&&p.slice(-1)!=="/"&&!/\\.[a-z0-9]+$/i.test(p))location.replace(p+"/"+location.search+location.hash);})(location.pathname);
 </script>
-<meta name="theme-color" content="#37352f">
+<meta name="theme-color" content="#12403c">
+<link rel="preload" href="fonts/titillium-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/titillium-700-latin.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="description" content="Percorso guidato di implementazione del Sistema di Gestione per la Qualità ISO 9001:2015.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -186,110 +216,130 @@ names = ["js/manuale.js", "js/helps.js", "js/app.js"]
 for s, n in zip(scripts, names):
     tag = "<script>" + s + "</script>"
     assert page.count(tag) == 1
-    page = page.replace(tag, f'<script src="{n}"></script>' + ('\n<script src="js/pwa.js"></script>' if n == "js/app.js" else ""), 1)
+    page = page.replace(tag, f'<script src="{n}"></script>' + ('\n<script src="js/shell.js"></script>' if n == "js/app.js" else ""), 1)
 
-page = sub_once(
-    r"""<button onclick="if\(confirm\('Azzerare tutto.*?location\.reload\(\)">↺ Azzera</button>""",
-    """<button onclick="resetAll()">↺ Azzera</button>
-  <button id="installBtn" onclick="installApp()">⬇ Installa app</button>
-  <span class="save-st" id="saveState"></span>""",
-    page,
-)
+# ---- Guscio dell'app: barra della linea, barra superiore, pannello ----
+SPRITE = """<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+ <symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></symbol>
+ <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+ <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></symbol>
+ <symbol id="i-pen" viewBox="0 0 24 24"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+ <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></symbol>
+ <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+ <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+ <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+ <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+ <symbol id="i-install" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m9 9 3 3 3-3M12 6v6"/></symbol>
+</svg>"""
+SHELL_TOP = SPRITE + """
+<div class="app">
+<aside class="rail" id="rail" aria-label="Percorso">
+  <div class="rail-brand"><img src="icons/icon.svg" alt=""><div><b>SGQ ISO 9001</b><small>Percorso di certificazione</small></div></div>
+  <label class="rail-firm"><span>Azienda</span><input class="company" id="companyName" value="" placeholder="Nome dell'azienda" autocomplete="organization"></label>
+  <nav aria-label="Fermate del percorso"><ol class="line" id="line"></ol></nav>
+  <div class="rail-foot">
+    <button type="button" id="installBtn" hidden onclick="installApp()"><svg class="ico" aria-hidden="true"><use href="#i-install"/></svg>Installa l'app</button>
+    <button type="button" onclick="resetAll()"><svg class="ico" aria-hidden="true"><use href="#i-reset"/></svg>Azzera compilazione</button>
+  </div>
+</aside>
+<div class="scrim" onclick="toggleNav(false)"></div>
+<div class="main">
+  <header class="topbar">
+    <button type="button" class="btn ghost menu-btn" onclick="toggleNav()" aria-label="Mostra il percorso" aria-expanded="false" aria-controls="rail"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <div class="crumb" id="crumb"></div>
+    <span class="save-st" id="saveState" role="status"></span>
+    <button type="button" class="btn" onclick="document.getElementById('importFile').click()" title="Riprendi da un file esportato"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg><span class="lbl">Importa</span></button>
+    <input type="file" id="importFile" accept=".json" hidden onchange="importData(this)">
+    <button type="button" class="btn" onclick="window.print()" title="Stampa tutto il compilato"><svg class="ico" aria-hidden="true"><use href="#i-print"/></svg><span class="lbl">Stampa report</span></button>
+    <button type="button" class="btn pri" onclick="exportData()" title="Scarica un file con tutti i dati, da inviare al consulente o reimportare"><svg class="ico" aria-hidden="true"><use href="#i-export"/></svg><span class="lbl">Esporta dati</span></button>
+  </header>
+  <div class="layout">
+<div class="wrap">"""
+PANEL = """
+<aside class="panel" aria-label="Riepilogo">
+  <section class="pcard"><h2>Avanzamento</h2><div class="prog-big" id="progPct">0%</div><div class="prog-bar"><i id="progFill"></i></div><p class="prog-txt" id="progTxt">0%</p></section>
+  <section class="pcard" id="revCard"><h2>Revisioni richieste</h2><ul class="revlist" id="revList"></ul><p id="revEmpty" style="font-size:14px;color:var(--ink-3)">Nessuna: il consulente non ha chiesto correzioni.</p></section>
+  <section class="pcard legendcard"><h2>Le due firme di ogni step</h2><div class="legend"><span><b>1° livello</b> · chi compila in azienda dichiara di aver letto e approvato.</span><span><b>2° livello</b> · il consulente valida oppure chiede una revisione.</span><span>Lo step è chiuso solo con entrambe.</span></div></section>
+</aside>
+  </div>
+</div>
+</div>
+"""
+page = sub_once(r'<div class="toolbar">.*?<div class="wrap">', SHELL_TOP, page)
+page = sub_once(r'</div>\s*<script src="js/manuale.js"></script>', '</div>' + PANEL + '\n<script src="js/manuale.js"></script>', page)
+page = page.replace('class="dlbtn" onclick="stampa', 'class="dlbtn print" onclick="stampa')
+page = page.replace('<button class="help-x" onclick="closeHelp()">', '<button class="help-x" onclick="closeHelp()" aria-label="Chiudi">')
+page = page.replace('<html lang="it">', '<html lang="it">', 1)
 
-# ---------- Scrittura ----------
-if OUT.exists():
-    shutil.rmtree(OUT)
-for d in ["css", "js", "files", "icons"]:
-    (OUT / d).mkdir(parents=True)
+# Testi che parlavano della vecchia pagina unica
+LOCKED = re.compile(r'<div class="locked-note">[^<]*?Compila prima l\'autodichiarazione DPR 445 in testa alla pagina\.</div>')
+page, nlock = LOCKED.subn('<div class="locked-note"><span>Per scaricare i template serve prima l\'<a href="#dpr">autodichiarazione DPR 445</a>.</span></div>', page)
+assert nlock > 30, nlock
+page = page.replace("indicata nella barra in alto", "indicata nel campo Azienda")
+body_start = page.index("<body")
+page = page[:body_start] + strip_emoji(page[body_start:])
+for name in ("app_js", "app_js_next", "manuale_js", "helps_js"):
+    src = globals()[name].replace(" in testa alla pagina", "").replace("＋ riga", "Aggiungi riga")
+    src = src.replace("📝 Note: canale scelto, file caricato dove, questioni aperte per il consulente…", "Note: canale scelto, dove avete caricato il file, domande aperte per il consulente…")
+    globals()[name] = strip_emoji(src)
 
-(OUT / "index.html").write_text(page, encoding="utf-8")
-(OUT / "css/app.css").write_text(css, encoding="utf-8")
-(OUT / "js/manuale.js").write_text(manuale_js, encoding="utf-8")
-(OUT / "js/helps.js").write_text(helps_js, encoding="utf-8")
-(OUT / "js/app.js").write_text(app_js, encoding="utf-8")
-(OUT / "js/pwa.js").write_text(pwa_js, encoding="utf-8")
+# ---------- Scrittura: risorse per l'app Next.js ----------
+PUBLIC_KIT = ROOT / "public" / "kit"
+SRC_KIT = ROOT / "src" / "kit"
+PUBLIC_KIT.mkdir(parents=True, exist_ok=True)
+for child in PUBLIC_KIT.iterdir():
+    shutil.rmtree(child) if child.is_dir() else child.unlink()
+SRC_KIT.mkdir(parents=True, exist_ok=True)
+for d in ["files", "fonts"]:
+    (PUBLIC_KIT / d).mkdir()
+for fn in FONTS:
+    shutil.copyfile(ASSETS / "fonts" / fn, PUBLIC_KIT / "fonts" / fn)
 for f in files:
-    (OUT / "files" / f["n"]).write_bytes(base64.b64decode(f["b"]))
+    (PUBLIC_KIT / "files" / f["n"]).write_bytes(base64.b64decode(f["b"]))
 
-# Icone
-svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="96" fill="#37352f"/>
-<path d="M150 270l70 70 142-150" fill="none" stroke="#4ade80" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="256" y="452" font-family="Segoe UI,Arial,sans-serif" font-size="78" font-weight="800" fill="#fff" text-anchor="middle">9001</text>
+ICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="104" fill="#12403c"/>
+<path d="M150 266l72 72 140-150" fill="none" stroke="#86d6ab" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 """
-(OUT / "icons/icon.svg").write_text(svg, encoding="utf-8")
+(PUBLIC_KIT / "icon.svg").write_text(ICON, encoding="utf-8")
+(ROOT / "src" / "app").mkdir(parents=True, exist_ok=True)
+(ROOT / "src" / "app" / "icon.svg").write_text(ICON, encoding="utf-8")
+
+# Motore: un unico script classico, caricato una volta per pagina
+shell_next = shell_js.replace('const LAST_KEY = "sgq9001-percorso-completo:fermata";',
+                              'const LAST_KEY = "sgq9001:fermata:" + ((window.SGQ_HOST || {}).id || "");')
+assert shell_next != shell_js
+engine = "/* Generato da tools/build_webapp.py: non modificare a mano. */\n" + "\n".join([manuale_js, helps_js, app_js_next, shell_next])
+(PUBLIC_KIT / "engine.js").write_text(engine, encoding="utf-8")
+import hashlib
+(SRC_KIT / "version.ts").write_text(
+    "// Generato da tools/build_webapp.py\nexport const ENGINE_VERSION = \"" + hashlib.sha1(engine.encode("utf-8")).hexdigest()[:10] + "\";\n",
+    encoding="utf-8")
+
+# Markup del percorso (guscio + contenuti del kit + finestra di aiuto)
+a0 = page.index('<svg xmlns="http://www.w3.org/2000/svg" style="display:none">')
+a1 = page.index('<script src="js/manuale.js"></script>')
+h0 = page.index('<div id="helpOv"')
+h1 = page.index('<script src="js/helps.js"></script>')
+kit = page[a0:a1] + page[h0:h1]
 
 
-def png(size, path):
-    """PNG semplice (sfondo scuro + spunta verde) senza dipendenze esterne."""
-    import struct, zlib
-    bg, fg = (0x37, 0x35, 0x2F), (0x4A, 0xDE, 0x80)
-    pts = [(150, 270), (220, 340), (362, 190)]
-    w = 46 / 512 * size / 2
-    def dseg(px, py, a, b):
-        ax, ay = a[0] / 512 * size, a[1] / 512 * size
-        bx, by = b[0] / 512 * size, b[1] / 512 * size
-        dx, dy = bx - ax, by - ay
-        t = max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
-        return ((px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2) ** 0.5
-    raw = bytearray()
-    for y in range(size):
-        raw.append(0)
-        for x in range(size):
-            d = min(dseg(x + .5, y + .5, pts[0], pts[1]), dseg(x + .5, y + .5, pts[1], pts[2]))
-            raw.extend(fg if d <= w else bg)
-    def chunk(t, data):
-        c = struct.pack(">I", len(data)) + t + data
-        return c + struct.pack(">I", zlib.crc32(t + data) & 0xFFFFFFFF)
-    data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
-    data += chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
-    path.write_bytes(data)
+def must_replace(text, old, new):
+    assert old in text, old
+    return text.replace(old, new, 1)
 
 
-png(192, OUT / "icons/icon-192.png")
-png(512, OUT / "icons/icon-512.png")
+kit = must_replace(kit, '<img src="icons/icon.svg" alt="">', '<img src="/kit/icon.svg" alt="">')
+kit = re.sub(r'\s*<button type="button" id="installBtn".*?</button>', "", kit, count=1, flags=re.S)
+kit = must_replace(kit, '<button type="button" onclick="resetAll()">', '<button type="button" class="reset-btn" onclick="resetAll()">')
+kit = must_replace(kit, '<div class="crumb" id="crumb"></div>', '<div id="hostLeft" class="host-slot"></div>\n    <div class="crumb" id="crumb"></div>')
+kit = must_replace(kit, '<span class="lbl">Esporta dati</span></button>', '<span class="lbl">Esporta dati</span></button>\n    <div id="hostRight" class="host-slot"></div>')
+(SRC_KIT / "kit-html.ts").write_text(
+    "// Generato da tools/build_webapp.py: non modificare a mano.\nexport const KIT_HTML = " + json.dumps(kit, ensure_ascii=False) + ";\n",
+    encoding="utf-8")
+(SRC_KIT / "kit.css").write_text(css.replace("url(../fonts/", "url(/kit/fonts/"), encoding="utf-8")
+(SRC_KIT / "files.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
 
-manifest = {
-    "name": "SGQ ISO 9001 · Percorso completo",
-    "short_name": "SGQ 9001",
-    "description": "Percorso guidato di implementazione del Sistema di Gestione per la Qualità ISO 9001:2015.",
-    "lang": "it",
-    "start_url": "./",
-    "scope": "./",
-    "display": "standalone",
-    "background_color": "#f7f6f3",
-    "theme_color": "#37352f",
-    "icons": [
-        {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
-        {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
-        {"src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml"},
-    ],
-}
-(OUT / "manifest.webmanifest").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-
-assets = ["./", "index.html", "css/app.css", "js/manuale.js", "js/helps.js", "js/app.js", "js/pwa.js",
-          "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"]
-assets += ["files/" + f["n"] for f in files]
-sw = f"""/* Service worker: rende l'app disponibile offline (template inclusi). */
-const CACHE="sgq9001-v{VERSION}";
-const ASSETS={json.dumps(assets, ensure_ascii=False, indent=1)};
-self.addEventListener("install",e=>{{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>encodeURI(a)))).then(()=>self.skipWaiting()));
-}});
-self.addEventListener("activate",e=>{{
-  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
-}});
-self.addEventListener("fetch",e=>{{
-  if(e.request.method!=="GET") return;
-  e.respondWith(
-    fetch(e.request).then(r=>{{
-      if(r.ok && new URL(e.request.url).origin===location.origin){{const cp=r.clone();caches.open(CACHE).then(c=>c.put(e.request,cp));}}
-      return r;
-    }}).catch(()=>caches.match(e.request,{{ignoreSearch:true}}).then(r=>r||caches.match("index.html")))
-  );
-}});
-"""
-(OUT / "sw.js").write_text(sw, encoding="utf-8")
-
-print(f"Webapp generata in {OUT} ({len(files)} template estratti)")
+print(f"Kit generato: public/kit ({len(files)} template), src/kit (markup e stile)")

@@ -1,2 +1,12 @@
 __pycache__/
 *.pyc
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env*.local
+.env
+.data/
+.vercel
+.impeccable/review/
+.impeccable/mocks/

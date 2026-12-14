@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "webapp/index.html"
+        ],
+        "createdAt": "2026-12-14T21:09:08.367Z",
+        "reason": "agent: #logoPrev is hidden until a logo is uploaded, src set at runtime"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "webapp/index.html"
+        ],
+        "createdAt": "2026-12-14T21:09:08.996Z",
+        "reason": "agent: .head has no border or background in the new design, so no inset is needed"
+      }
+    ]
+  }
+}
