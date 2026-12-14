@@ -168,7 +168,11 @@ window.addEventListener("appinstalled",()=>{const b=document.getElementById("ins
 
 # ---------- HTML ----------
 page = html
-head_extra = """<meta name="theme-color" content="#37352f">
+head_extra = """<script>
+/* Se aperta come /webapp (senza slash) i percorsi relativi si rompono: aggiunge lo slash. */
+(function(p){if(location.protocol.indexOf("http")===0&&p.slice(-1)!=="/"&&!/\\.[a-z0-9]+$/i.test(p))location.replace(p+"/"+location.search+location.hash);})(location.pathname);
+</script>
+<meta name="theme-color" content="#37352f">
 <meta name="description" content="Percorso guidato di implementazione del Sistema di Gestione per la Qualità ISO 9001:2015.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
